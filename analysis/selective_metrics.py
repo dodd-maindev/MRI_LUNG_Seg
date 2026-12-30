@@ -2,7 +2,31 @@
 
 from typing import Dict, List, Tuple
 import numpy as np
+from scipy.optimize import minimize_scalar
 from scipy.stats import ttest_rel
+
+
+def apply_temperature_scaling(probs: np.ndarray, temperature: float) -> np.ndarray:
+    """Scale probabilities via monotonic logit temperature T (preserves 0.5 mask & entropy order)."""
+    p_clip = np.clip(probs, 1e-6, 1.0 - 1e-6)
+    logits = np.log(p_clip / (1.0 - p_clip))
+    scaled = logits / max(float(temperature), 1e-3)
+    return 1.0 / (1.0 + np.exp(-np.clip(scaled, -30.0, 30.0)))
+
+
+def fit_temperature_scalar(probs: np.ndarray, soft_targets: np.ndarray) -> float:
+    """Fit post-hoc temperature T minimizing soft-target BCE on out-of-fold calibration pixels."""
+    p_clip = np.clip(probs.ravel(), 1e-6, 1.0 - 1e-6)
+    y = soft_targets.ravel().astype(np.float64)
+    logits = np.log(p_clip / (1.0 - p_clip))
+
+    def nll(temp: float) -> float:
+        q = 1.0 / (1.0 + np.exp(-np.clip(logits / temp, -30.0, 30.0)))
+        q = np.clip(q, 1e-6, 1.0 - 1e-6)
+        return float(-np.mean(y * np.log(q) + (1.0 - y) * np.log(1.0 - q)))
+
+    res = minimize_scalar(nll, bounds=(0.25, 5.0), method="bounded")
+    return float(res.x)
 
 
 class SelectivePredictionEvaluator:

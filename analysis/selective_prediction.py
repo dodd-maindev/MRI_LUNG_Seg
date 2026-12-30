@@ -50,7 +50,10 @@ def evaluate_fold_unbiased(
     cal_soft, loo = compute_soft_calibration(p, y_bar), compute_loo_dsc((p >= 0.5).astype(np.uint8), ann_m[idx], n_anns[idx])
     roi = compute_union_roi_mask(ann_m[idx], n_anns[idx], dilate_px=3)
     disagree = ((y_pos > 0) & (y_pos < n_slice[:, None, None]))[roi].astype(np.uint8)
-    arrays = {"err": ((p >= 0.5) != (y_bar >= 0.5))[roi].astype(np.uint8), "total": np.concatenate(tot_l)[roi]}
+    arrays = {
+        "err": ((p >= 0.5) != (y_bar >= 0.5))[roi].astype(np.uint8), "total": np.concatenate(tot_l)[roi],
+        "p_roi": p[roi], "y_roi": y_bar[roi], "p_full": p, "gt0_full": gt0, "ybar_full": y_bar,
+    }
     clm_auroc = float("nan")
     if is_edl and epi_l:
         arrays["epistemic"], arrays["conflict"] = np.concatenate(epi_l)[roi], np.concatenate(clm_l)[roi]
@@ -78,13 +81,13 @@ def main() -> None:
     fold_indices = get_filtered_fold_val_indices(Path(args.cache_path), base_cfg)
     with np.load(args.cache_path) as c, np.load(args.multi_path) as m:
         n_anns, ann_m = c["num_annotators"], center_crop_64(m["annotator_masks"], int(base_cfg["dataset"]["patch_size"]))
-    sel_eval, dsc_by_method, sel_rows, curve_dump, aurc_folds = SelectivePredictionEvaluator(), {}, [], {}, {}
-    print(f"\n=== [TABLE A] Unbiased Single-Pass Benchmark (ckpt={args.ckpt_kind}, TTA=False, LCC=False) ===")
-    print("| Method | n | DSC (mean+/-s) | IoU | NSD | HD95 | Macro | LOO | Brier | ECE(ann0) | ECE(ybar) | C_lm->Dis | H(p)->Dis |")
+    sel_eval, dsc_by_method, sel_rows, curve_dump, aurc_folds, eaurc_folds = SelectivePredictionEvaluator(), {}, [], {}, {}, {}
+    print(f"\n=== [TABLE A] Fixed Final-Epoch Single-Pass Benchmark (ckpt={args.ckpt_kind}, TTA=False, LCC=False) ===")
+    print("| Method | n | DSC (mean+/-s) | IoU | NSD | HD95 | Macro | LOO | Brier | ECE(ann0/ybar) | TempScaled ECE | C_lm->Dis | H(p)->Dis |")
     for name, cfg_p, d_dir in METHOD_REGISTRY:
         cfg = yaml.safe_load(Path(cfg_p).read_text(encoding="utf-8"))
         cfg["dataset"]["data_directory"] = str(Path(args.cache_path).parent)
-        rows, pool = [], {"err": [], "total": [], "epistemic": [], "conflict": []}
+        rows, pool = [], {k: [] for k in ["err", "total", "epistemic", "conflict", "p_roi", "y_roi", "p_full", "gt0_full", "ybar_full"]}
         for f in args.folds:
             ckpt = Path(d_dir) / "checkpoints" / f"{args.ckpt_kind}_model_fold_{f}.pth"
             if ckpt.exists():
@@ -92,9 +95,9 @@ def main() -> None:
                 rows.append(m_f)
                 for k_a, v_a in arr_f.items(): pool[k_a].append(v_a)
         if rows:
-            dsc_by_method[name] = print_benchmark_row(name, rows)
-            collect_selective_rows(sel_eval, name, len(rows), pool, sel_rows, curve_dump, aurc_folds)
-    print_selective_and_tests(sel_rows, dsc_by_method, aurc_folds, curve_dump, args.save_curves)
+            dsc_by_method[name] = print_benchmark_row(name, rows, pool)
+            collect_selective_rows(sel_eval, name, len(rows), pool, sel_rows, curve_dump, aurc_folds, eaurc_folds)
+    print_selective_and_tests(sel_rows, dsc_by_method, aurc_folds, eaurc_folds, curve_dump, args.save_curves)
 
 
 if __name__ == "__main__": main()
