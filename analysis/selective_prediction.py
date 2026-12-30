@@ -30,29 +30,24 @@ def evaluate_fold_unbiased(
     model.load_state_dict(torch.load(ckpt_path, map_location=dev)["model_state_dict"], strict=False)
     model.eval()
     _, val_loader = prepare_fold_dataloaders(cfg, fold)
-    probs, epi_l, tot_l, clm_l = [], [], [], []
-    is_edl = bool(cfg.get("ablation", {}).get("use_evidential", False))
+    probs, epi_l, tot_l, clm_l, is_edl = [], [], [], [], bool(cfg.get("ablation", {}).get("use_evidential", False))
     for batch in val_loader:
         out = model({k: batch[k].to(dev) for k in ["raw", "lung", "medias"]})
-        p_b = out["final_prediction"][:, 0].cpu().numpy()
-        probs.append(p_b)
+        p_b = out["final_prediction"][:, 0].cpu().numpy(); probs.append(p_b)
         if is_edl and out.get("final_evidence") is not None:
-            a_f, b_f = out["final_evidence"]
-            dec = decompose_beta_uncertainty(a_f[:, 0], b_f[:, 0])
+            dec = decompose_beta_uncertainty(out["final_evidence"][0][:, 0], out["final_evidence"][1][:, 0])
             epi_l.append(dec["epistemic"].cpu().numpy())
             tot_l.append((dec["aleatoric"] + dec["epistemic"]).cpu().numpy())
             clm_l.append(out["conflict_map"][:, 0].cpu().numpy())
         else:
             p_c = np.clip(p_b, 1e-6, 1.0 - 1e-6)
             tot_l.append(-(p_c * np.log(p_c) + (1.0 - p_c) * np.log(1.0 - p_c)))
-
     p, gt0 = np.concatenate(probs), ann_m[idx, 0].astype(np.float32)
     acc = SegmentationMetricAccumulator(tau=float(cfg["evaluation"]["normalized_surface_distance_tau"]), threshold=0.5)
     acc.update(torch.from_numpy(gt0[:, None]), torch.from_numpy(p[:, None].astype(np.float32)))
     m0 = acc.compute()
     hd95 = float(np.mean([compute_slice_hd95(gt0[i] >= 0.5, p[i] >= 0.5) for i in range(p.shape[0])]))
-    cal0 = compute_calibration_and_aurc(p[:, None], gt0[:, None])
-    n_slice = np.minimum(n_anns[idx], 4)
+    cal0, n_slice = compute_calibration_and_aurc(p[:, None], gt0[:, None]), np.minimum(n_anns[idx], 4)
     y_pos = np.array([ann_m[ci, :n].sum(axis=0) for ci, n in zip(idx, n_slice)], dtype=np.float32)
     y_bar = y_pos / n_slice[:, None, None]
     cal_soft, loo = compute_soft_calibration(p, y_bar), compute_loo_dsc((p >= 0.5).astype(np.uint8), ann_m[idx], n_anns[idx])
@@ -85,7 +80,6 @@ def main() -> None:
     fold_indices = get_filtered_fold_val_indices(Path(args.cache_path), base_cfg)
     with np.load(args.cache_path) as c, np.load(args.multi_path) as m:
         n_anns, ann_m = c["num_annotators"], center_crop_64(m["annotator_masks"], int(base_cfg["dataset"]["patch_size"]))
-
     sel_eval, dsc_by_method, sel_rows, curve_dump = SelectivePredictionEvaluator(), {}, [], {}
     print(f"\n=== [TABLE A] Unbiased Single-Pass Benchmark (ckpt={args.ckpt_kind}, TTA=False, LCC=False) ===")
     print("| Method | n | DSC (mean+/-s) | IoU | NSD | HD95 | Macro | LOO | Brier | ECE(ann0) | ECE(ybar) | C_lm->Dis |")
@@ -98,13 +92,11 @@ def main() -> None:
             if ckpt.exists():
                 m_f, arr_f = evaluate_fold_unbiased(cfg, ckpt, f, ann_m, n_anns, fold_indices[f], dev)
                 rows.append(m_f)
-                for k_a, v_a in arr_f.items():
-                    pool[k_a].append(v_a)
+                for k_a, v_a in arr_f.items(): pool[k_a].append(v_a)
         if rows:
             dsc_by_method[name] = print_benchmark_row(name, rows)
             collect_selective_rows(sel_eval, name, len(rows), pool, sel_rows, curve_dump)
     print_selective_and_tests(sel_rows, dsc_by_method, curve_dump, args.save_curves)
 
 
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__": main()
