@@ -53,10 +53,12 @@ def print_selective_and_tests(
 ) -> None:
     """Print Table B (Selective Prediction), paired 5-fold t-tests (DSC & AURC), and save curves."""
     print("\n=== [TABLE B] Selective Prediction (Lesion ROI, Risk-Coverage / AURC) ===")
-    print("| Method | Score | n | AURC | E-AURC | Err@100% | Err@90% | Err@80% | Err@70% | RelRed@80% |")
+    print("| Method | Score | n | AURC (pool) | AURC (fold mean+/-s) | E-AURC | Err@100% | Err@90% | Err@80% | Err@70% | RelRed@80% |")
     for name, u_key, nf, r in sel_rows:
+        af = aurc_folds.get((name, u_key), [])
+        am, as_ = (float(np.mean(af)), float(np.std(af, ddof=1))) if len(af) > 1 else (r["aurc"], 0.0)
         print(
-            f"| {name:11s} | {u_key:9s} | {nf} | {r['aurc']:.5f} | {r['e_aurc']:.5f} | {r['err_100']:8.2f} | "
+            f"| {name:11s} | {u_key:9s} | {nf} | {r['aurc']:.5f} | {am:.5f}+/-{as_:.5f} | {r['e_aurc']:.5f} | {r['err_100']:8.2f} | "
             f"{r['err_90']:7.2f} | {r['err_80']:7.2f} | {r['err_70']:7.2f} | {r['rel_red_80']:9.1f}% |"
         )
     if "AEDL B2-Avg" in dsc_by_method:
@@ -73,3 +75,9 @@ def print_selective_and_tests(
     if curve_dump and Path(save_path).parent.exists():
         np.savez_compressed(save_path, **curve_dump)
         print(f"Saved Risk-Coverage curves to {save_path}")
+        print("\n=== Risk-Coverage PGFPlots coords (Total Entropy, cov=10%..100% step 10%) ===")
+        for m_name in ["AMU-Net v5", "EDL B0", "EDL B2", "AEDL B2-Avg"]:
+            k_c, k_r = f"{m_name}_total_cov", f"{m_name}_total_risk"
+            if k_c in curve_dump:
+                pts = " ".join(f"({c*100:.0f},{r:.2f})" for c, r in zip(curve_dump[k_c][::2], curve_dump[k_r][::2]))
+                print(f"{m_name:11s}: {pts}")
