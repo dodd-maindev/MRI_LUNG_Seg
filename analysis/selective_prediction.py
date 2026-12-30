@@ -50,10 +50,8 @@ def evaluate_fold_unbiased(
     cal_soft, loo = compute_soft_calibration(p, y_bar), compute_loo_dsc((p >= 0.5).astype(np.uint8), ann_m[idx], n_anns[idx])
     roi = compute_union_roi_mask(ann_m[idx], n_anns[idx], dilate_px=3)
     disagree = ((y_pos > 0) & (y_pos < n_slice[:, None, None]))[roi].astype(np.uint8)
-    arrays = {
-        "err": ((p >= 0.5) != (y_bar >= 0.5))[roi].astype(np.uint8), "total": np.concatenate(tot_l)[roi],
-        "p_roi": p[roi], "y_roi": y_bar[roi], "p_full": p, "gt0_full": gt0, "ybar_full": y_bar,
-    }
+    arrays = {"err": ((p >= 0.5) != (y_bar >= 0.5))[roi].astype(np.uint8), "total": np.concatenate(tot_l)[roi],
+              "p_roi": p[roi], "y_roi": y_bar[roi], "p_full": p, "gt0_full": gt0, "ybar_full": y_bar}
     clm_auroc = float("nan")
     if is_edl and epi_l:
         arrays["epistemic"], arrays["conflict"] = np.concatenate(epi_l)[roi], np.concatenate(clm_l)[roi]
@@ -61,8 +59,7 @@ def evaluate_fold_unbiased(
     return {
         "dsc": m0["global_dsc"] * 100.0, "iou": m0["global_iou"] * 100.0, "nsd": m0["nsd"] * 100.0,
         "macro": m0["macro_dsc"] * 100.0, "hd95": hd95, "loo": loo, "brier": cal_soft["brier"],
-        "ece_ann0": cal0["ece"], "ece_soft": cal_soft["ece"], "clm": clm_auroc,
-        "tot_dis": safe_auroc(arrays["total"], disagree),
+        "ece_ann0": cal0["ece"], "ece_soft": cal_soft["ece"], "clm": clm_auroc, "tot_dis": safe_auroc(arrays["total"], disagree),
     }, arrays
 
 
