@@ -6,14 +6,11 @@ from typing import Dict, List, Tuple
 import numpy as np, torch, yaml
 
 _parent = str(Path(__file__).resolve().parents[2])
-if _parent not in sys.path:
-    sys.path.insert(0, _parent)
+if _parent not in sys.path: sys.path.insert(0, _parent)
 from mus_net.analysis.annotation_utils import center_crop_64, get_filtered_fold_val_indices
 from mus_net.analysis.multi_eval_metrics import compute_loo_dsc, compute_soft_calibration, compute_union_roi_mask, safe_auroc
 from mus_net.analysis.selective_metrics import SelectivePredictionEvaluator
-from mus_net.analysis.selective_report import (
-    METHOD_REGISTRY, collect_selective_rows, print_benchmark_row, print_selective_and_tests,
-)
+from mus_net.analysis.selective_report import METHOD_REGISTRY, collect_selective_rows, print_benchmark_row, print_selective_and_tests
 from mus_net.data.data_factory import prepare_fold_dataloaders
 from mus_net.metrics import SegmentationMetricAccumulator
 from mus_net.train import build_network_from_config
