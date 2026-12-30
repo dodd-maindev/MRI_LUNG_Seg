@@ -14,6 +14,7 @@ METHOD_REGISTRY: List[Tuple[str, str, str]] = [
     ("AMU-Net v5", "/content/mus_net/configs/amu_net.yaml", "/content/drive/MyDrive/amu_net_experiments_v5"),
     ("EDL B0", "/content/mus_net/configs/edl_mus_net.yaml", "/content/drive/MyDrive/edl_mus_net_experiments_v1"),
     ("EDL B2", "/content/mus_net/configs/edl_soft_label.yaml", "/content/drive/MyDrive/edl_b2_soft_v1"),
+    ("AEDL M=50", "/content/mus_net/configs/edl_averaging_soft_m50.yaml", "/content/drive/MyDrive/edl_b2_avg_m50_v1"),
     ("AEDL B2-Avg", "/content/mus_net/configs/edl_averaging_soft.yaml", "/content/drive/MyDrive/edl_b2_avg_v1"),
     ("Hard-Otsu", "/content/mus_net/configs/edl_averaging_hard_otsu.yaml", "/content/drive/MyDrive/edl_b2_avg_hard_otsu_v1"),
 ]
@@ -92,7 +93,7 @@ def print_selective_and_tests(
     if curve_dump and Path(save_path).parent.exists():
         np.savez_compressed(save_path, **curve_dump)
         print("\n=== Risk-Coverage PGFPlots coords (Total Entropy, cov=10%..100%) ===")
-        for m_name in ["AMU-Net v5", "EDL B0", "EDL B2", "AEDL B2-Avg"]:
+        for m_name in ["AMU-Net v5", "EDL B0", "EDL B2", "AEDL M=50", "AEDL B2-Avg"]:
             if f"{m_name}_total_cov" in curve_dump:
                 pts = " ".join(f"({c*100:.0f},{r:.2f})" for c, r in zip(curve_dump[f"{m_name}_total_cov"][::2], curve_dump[f"{m_name}_total_risk"][::2]))
                 print(f"{m_name:11s}: {pts}")

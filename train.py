@@ -26,6 +26,7 @@ def build_network_from_config(config: dict) -> MultiWindowSegmentationNetwork:
         dropout_rate=m.get("dropout_rate", 0.0), in_channels=in_ch,
         use_evidential=ab.get("use_evidential", False),
         evidential_fusion_mode=ab.get("evidential_fusion_mode", "dempster"),
+        max_evidence=ab.get("max_evidence", None),
     )
 
 

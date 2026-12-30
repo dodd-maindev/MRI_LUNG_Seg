@@ -25,6 +25,7 @@ class MultiWindowSegmentationNetwork(nn.Module):
         use_adaptive_window: bool = False, otsu_soft: bool = False, otsu_temperature: float = 0.05,
         unet_stages: int = 5, use_aspp_bottleneck: bool = False, dropout_rate: float = 0.0,
         in_channels: int = 1, use_evidential: bool = False, evidential_fusion_mode: str = "dempster",
+        max_evidence: Optional[float] = None,
     ) -> None:
         """Initialize FEM branches, UIM, FFM, optional AdaWindow/EDL-MWF, and fusion head."""
         super().__init__()
@@ -42,7 +43,7 @@ class MultiWindowSegmentationNetwork(nn.Module):
             b: FeatureFilterBranch(base_channels, ft[b], beta, attention_downsample_ratio, otsu_soft, otsu_temperature)
             for b in ["lung", "medias", "raw"]
         })
-        max_ev = 500.0 if evidential_fusion_mode == "averaging" else 50.0
+        max_ev = float(max_evidence) if max_evidence is not None else (500.0 if evidential_fusion_mode == "averaging" else 50.0)
         self.evidential_heads = nn.ModuleDict({b: EvidentialProjectionHead(base_channels, max_ev) for b in ["lung", "medias", "raw"]}) if use_evidential else None
         self.ds_fusion = DempsterShaferWindowFusion(self.active_branches, evidential_fusion_mode) if use_evidential else None
         self.uncertainty_gate = CrossWindowUncertaintyGate(base_channels, self.active_branches) if (use_uncertainty_gate and not use_evidential) else None
