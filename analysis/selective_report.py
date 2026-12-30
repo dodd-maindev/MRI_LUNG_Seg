@@ -23,7 +23,7 @@ def print_benchmark_row(name: str, rows: List[Dict[str, float]]) -> List[float]:
     print(
         f"| {name:11s} | {len(rows)} | {avg['dsc']:5.2f}+/-{s_dsc:4.2f} | {avg['iou']:5.2f} | {avg['nsd']:5.2f} | "
         f"{avg['hd95']:4.2f} | {avg['macro']:5.2f} | {avg['loo']:5.2f} | {avg['brier']:.4f} | "
-        f"{avg['ece_ann0']:.4f} | {avg['ece_soft']:.4f} | {avg['clm']:.4f} |"
+        f"{avg['ece_ann0']:.4f} | {avg['ece_soft']:.4f} | {avg['clm']:.4f} | {avg['tot_dis']:.4f} |"
     )
     return dsc_list
 
@@ -31,13 +31,15 @@ def print_benchmark_row(name: str, rows: List[Dict[str, float]]) -> List[float]:
 def collect_selective_rows(
     sel_eval: SelectivePredictionEvaluator, name: str, n_folds: int, pool: Dict[str, List[np.ndarray]],
     sel_rows: List[Tuple[str, str, int, Dict[str, float]]], curve_dump: Dict[str, np.ndarray],
+    aurc_folds: Dict[Tuple[str, str], List[float]],
 ) -> None:
-    """Aggregate selective prediction metrics and sample Risk-Coverage curves for one model."""
+    """Aggregate pooled and per-fold selective prediction metrics and sample curves."""
     err_all = np.concatenate(pool["err"])
     for u_key in ["epistemic", "conflict", "total"]:
         if pool[u_key]:
             u_all = np.concatenate(pool[u_key])
             sel_rows.append((name, u_key, n_folds, sel_eval.evaluate(u_all, err_all)))
+            aurc_folds[(name, u_key)] = [sel_eval.evaluate(u_f, e_f)["aurc"] for u_f, e_f in zip(pool[u_key], pool["err"])]
             c_x, c_y = sel_eval.sample_curve(u_all, err_all)
             curve_dump[f"{name}_{u_key}_cov"], curve_dump[f"{name}_{u_key}_risk"] = c_x, c_y
 
@@ -45,10 +47,11 @@ def collect_selective_rows(
 def print_selective_and_tests(
     sel_rows: List[Tuple[str, str, int, Dict[str, float]]],
     dsc_by_method: Dict[str, List[float]],
+    aurc_folds: Dict[Tuple[str, str], List[float]],
     curve_dump: Dict[str, np.ndarray],
     save_path: str,
 ) -> None:
-    """Print Table B (Selective Prediction), paired t-tests, and save curve archive."""
+    """Print Table B (Selective Prediction), paired 5-fold t-tests (DSC & AURC), and save curves."""
     print("\n=== [TABLE B] Selective Prediction (Lesion ROI, Risk-Coverage / AURC) ===")
     print("| Method | Score | n | AURC | E-AURC | Err@100% | Err@90% | Err@80% | Err@70% | RelRed@80% |")
     for name, u_key, nf, r in sel_rows:
@@ -57,11 +60,16 @@ def print_selective_and_tests(
             f"{r['err_90']:7.2f} | {r['err_80']:7.2f} | {r['err_70']:7.2f} | {r['rel_red_80']:9.1f}% |"
         )
     if "AEDL B2-Avg" in dsc_by_method:
-        print("\n=== Paired 5-fold t-test (DSC, AEDL B2-Avg vs. baselines) ===")
+        print("\n=== Paired 5-fold t-test (DSC & Per-Fold AURC, AEDL B2-Avg vs. baselines) ===")
         for other in ["AMU-Net v5", "EDL B0", "EDL B2", "MUS-Net-5st"]:
             if other in dsc_by_method and len(dsc_by_method[other]) == len(dsc_by_method["AEDL B2-Avg"]):
-                diff, t_v, p_v = compute_paired_ttest(dsc_by_method["AEDL B2-Avg"], dsc_by_method[other])
-                print(f"AEDL vs {other:11s}: diff={diff:+.2f}%, t={t_v:.3f}, p={p_v:.4f}")
+                d_s, t_s, p_s = compute_paired_ttest(dsc_by_method["AEDL B2-Avg"], dsc_by_method[other])
+                print(f"DSC       | AEDL vs {other:11s}: diff={d_s:+.2f}%, t={t_s:.3f}, p={p_s:.4f}")
+            for u_key in ["total", "epistemic"]:
+                k_a, k_b = ("AEDL B2-Avg", u_key), (other, u_key)
+                if k_a in aurc_folds and k_b in aurc_folds and len(aurc_folds[k_a]) == len(aurc_folds[k_b]):
+                    d_a, t_a, p_a = compute_paired_ttest(aurc_folds[k_a], aurc_folds[k_b])
+                    print(f"AURC-{u_key[:4]} | AEDL vs {other:11s}: diff={d_a:+.5f}, t={t_a:.3f}, p={p_a:.4f}")
     if curve_dump and Path(save_path).parent.exists():
         np.savez_compressed(save_path, **curve_dump)
         print(f"Saved Risk-Coverage curves to {save_path}")

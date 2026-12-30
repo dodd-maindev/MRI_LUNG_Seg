@@ -57,8 +57,9 @@ def evaluate_fold_unbiased(
         clm_auroc = safe_auroc(arrays["conflict"], disagree)
     return {
         "dsc": m0["global_dsc"] * 100.0, "iou": m0["global_iou"] * 100.0, "nsd": m0["nsd"] * 100.0,
-        "macro": m0["macro_dsc"] * 100.0, "hd95": hd95, "loo": loo,
-        "brier": cal_soft["brier"], "ece_ann0": cal0["ece"], "ece_soft": cal_soft["ece"], "clm": clm_auroc,
+        "macro": m0["macro_dsc"] * 100.0, "hd95": hd95, "loo": loo, "brier": cal_soft["brier"],
+        "ece_ann0": cal0["ece"], "ece_soft": cal_soft["ece"], "clm": clm_auroc,
+        "tot_dis": safe_auroc(arrays["total"], disagree),
     }, arrays
 
 
@@ -77,9 +78,9 @@ def main() -> None:
     fold_indices = get_filtered_fold_val_indices(Path(args.cache_path), base_cfg)
     with np.load(args.cache_path) as c, np.load(args.multi_path) as m:
         n_anns, ann_m = c["num_annotators"], center_crop_64(m["annotator_masks"], int(base_cfg["dataset"]["patch_size"]))
-    sel_eval, dsc_by_method, sel_rows, curve_dump = SelectivePredictionEvaluator(), {}, [], {}
+    sel_eval, dsc_by_method, sel_rows, curve_dump, aurc_folds = SelectivePredictionEvaluator(), {}, [], {}, {}
     print(f"\n=== [TABLE A] Unbiased Single-Pass Benchmark (ckpt={args.ckpt_kind}, TTA=False, LCC=False) ===")
-    print("| Method | n | DSC (mean+/-s) | IoU | NSD | HD95 | Macro | LOO | Brier | ECE(ann0) | ECE(ybar) | C_lm->Dis |")
+    print("| Method | n | DSC (mean+/-s) | IoU | NSD | HD95 | Macro | LOO | Brier | ECE(ann0) | ECE(ybar) | C_lm->Dis | H(p)->Dis |")
     for name, cfg_p, d_dir in METHOD_REGISTRY:
         cfg = yaml.safe_load(Path(cfg_p).read_text(encoding="utf-8"))
         cfg["dataset"]["data_directory"] = str(Path(args.cache_path).parent)
@@ -92,8 +93,8 @@ def main() -> None:
                 for k_a, v_a in arr_f.items(): pool[k_a].append(v_a)
         if rows:
             dsc_by_method[name] = print_benchmark_row(name, rows)
-            collect_selective_rows(sel_eval, name, len(rows), pool, sel_rows, curve_dump)
-    print_selective_and_tests(sel_rows, dsc_by_method, curve_dump, args.save_curves)
+            collect_selective_rows(sel_eval, name, len(rows), pool, sel_rows, curve_dump, aurc_folds)
+    print_selective_and_tests(sel_rows, dsc_by_method, aurc_folds, curve_dump, args.save_curves)
 
 
 if __name__ == "__main__": main()
