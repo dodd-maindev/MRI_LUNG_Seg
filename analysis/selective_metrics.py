@@ -51,12 +51,24 @@ class SelectivePredictionEvaluator:
         risks = cum_err / counts
         aurc = float(np.mean(risks))
 
+        # Random tie-breaking AURC (average over 5 seeds) & zero-entropy saturation rate
+        rng = np.random.default_rng(42)
+        rand_aurcs = []
+        for _ in range(5):
+            perm = rng.permutation(n)
+            p_ord = perm[np.argsort(score[perm], kind="mergesort")]
+            rand_aurcs.append(float(np.mean(np.cumsum(err[p_ord]) / counts)))
+        sat_pct = float(np.mean(score <= 1e-6)) * 100.0
+
         # Oracle risk-coverage curve: all correct predictions first, then errors
         oracle_err = np.sort(err)
         oracle_aurc = float(np.mean(np.cumsum(oracle_err) / counts))
         e_aurc = max(0.0, aurc - oracle_aurc)
 
-        result: Dict[str, float] = {"aurc": aurc, "e_aurc": e_aurc}
+        result: Dict[str, float] = {
+            "aurc": aurc, "aurc_rand": float(np.mean(rand_aurcs)),
+            "e_aurc": e_aurc, "sat_pct": sat_pct,
+        }
         base_err = float(risks[-1])
         for cov in self.target_coverages:
             idx = max(0, min(n - 1, int(round(cov * n)) - 1))

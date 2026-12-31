@@ -68,14 +68,14 @@ def print_selective_and_tests(
 ) -> None:
     """Print Table B, paired 5-fold t-tests (DSC, AURC, E-AURC), and PGFPlots curve coords."""
     print("\n=== [TABLE B] Selective Prediction (Lesion ROI, Risk-Coverage / AURC) ===")
-    print("| Method | Score | n | AURC (pool) | AURC (fold+/-s) | E-AURC (pool) | E-AURC (fold+/-s) | Err@100% | Err@80% | Err@70% | RelRed@80% |")
+    print("| Method | Score | n | AURC (pool) | AURC (rand-tie) | Sat<=1e-6 | AURC (fold+/-s) | E-AURC (fold+/-s) | Err@100% | Err@80% | RelRed@80% |")
     for name, u_key, nf, r in sel_rows:
         af, ef = aurc_folds.get((name, u_key), []), eaurc_folds.get((name, u_key), [])
         am, as_ = (float(np.mean(af)), float(np.std(af, ddof=1))) if len(af) > 1 else (r["aurc"], 0.0)
         em, es_ = (float(np.mean(ef)), float(np.std(ef, ddof=1))) if len(ef) > 1 else (r["e_aurc"], 0.0)
         print(
-            f"| {name:11s} | {u_key:9s} | {nf} | {r['aurc']:.5f} | {am:.5f}+/-{as_:.5f} | {r['e_aurc']:.5f} | "
-            f"{em:.5f}+/-{es_:.5f} | {r['err_100']:8.2f} | {r['err_80']:7.2f} | {r['err_70']:7.2f} | {r['rel_red_80']:9.1f}% |"
+            f"| {name:11s} | {u_key:9s} | {nf} | {r['aurc']:.5f} | {r['aurc_rand']:15.5f} | {r['sat_pct']:8.1f}% | "
+            f"{am:.5f}+/-{as_:.5f} | {em:.5f}+/-{es_:.5f} | {r['err_100']:8.2f} | {r['err_80']:7.2f} | {r['rel_red_80']:9.1f}% |"
         )
     if "AEDL B2-Avg" in dsc_by_method:
         print("\n=== Paired 5-fold t-test (DSC, Per-Fold AURC & E-AURC, AEDL vs. baselines) ===")
