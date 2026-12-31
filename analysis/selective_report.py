@@ -26,10 +26,10 @@ def print_benchmark_row(name: str, rows: List[Dict[str, float]], pool: Dict[str,
     s_dsc = float(np.std(dsc_list, ddof=1)) if len(dsc_list) > 1 else 0.0
     avg = {k: float(np.nanmean([r[k] for r in rows])) for k in rows[0]}
     t_ece0, t_eces, temps = [], [], []
-    if len(rows) >= 2 and pool.get("p_roi"):
+    if len(rows) >= 2 and pool.get("p_full"):
         for i in range(len(rows)):
-            p_tr = np.concatenate([pool["p_roi"][j] for j in range(len(rows)) if j != i])
-            y_tr = np.concatenate([pool["y_roi"][j] for j in range(len(rows)) if j != i])
+            p_tr = np.concatenate([pool["p_full"][j].ravel()[::4] for j in range(len(rows)) if j != i])
+            y_tr = np.concatenate([pool["ybar_full"][j].ravel()[::4] for j in range(len(rows)) if j != i])
             temp = fit_temperature_scalar(p_tr, y_tr); temps.append(temp)
             p_cal = apply_temperature_scaling(pool["p_full"][i], temp)
             t_ece0.append(compute_calibration_and_aurc(p_cal[:, None], pool["gt0_full"][i][:, None])["ece"])
