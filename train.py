@@ -6,14 +6,20 @@ import argparse, sys, numpy as np, torch, yaml
 _parent = str(Path(__file__).resolve().parent.parent)
 if _parent not in sys.path: sys.path.insert(0, _parent)
 from mus_net.data.data_factory import prepare_fold_dataloaders
+from mus_net.models.external_baselines import AttentionUNetBaseline, MCDropoutUNet
 from mus_net.models.mus_net import MultiWindowSegmentationNetwork
 from mus_net.trainer import MusNetTrainer
 
 
-def build_network_from_config(config: dict) -> MultiWindowSegmentationNetwork:
-    """Instantiate MUS-Net or AMU-Net using parameters from YAML config."""
+def build_network_from_config(config: dict) -> torch.nn.Module:
+    """Instantiate MUS-Net, AMU-Net, or external baseline using parameters from YAML config."""
     dc, m, ab = config["dataset"], config["model"], config["ablation"]
     in_ch = (3 if dc.get("use_25d", False) else 1) + (1 if dc.get("use_dual_fov", False) else 0)
+    arch = m.get("architecture", "mus_net")
+    if arch == "mc_dropout_unet":
+        return MCDropoutUNet(in_channels=in_ch, base_channels=m["base_channels"], dropout_rate=m.get("dropout_rate", 0.25))
+    if arch == "attention_unet":
+        return AttentionUNetBaseline(in_channels=in_ch, base_channels=m["base_channels"])
     return MultiWindowSegmentationNetwork(
         base_channels=m["base_channels"], latent_dimension=m["latent_dimension"], beta=m["beta"],
         attention_downsample_ratio=m["attention_downsample_ratio"],
@@ -64,11 +70,15 @@ def main() -> None:
     parser.add_argument("--fold", type=int, default=None, help="Fold index (0-4)")
     parser.add_argument("--data_dir", type=str, default=None, help="Path to preprocessed .npz data")
     parser.add_argument("--drive_dir", type=str, default=None, help="Root path in Google Drive")
+    parser.add_argument("--epochs", type=int, default=None, help="Optional epoch override (e.g. smoke test)")
     parser.add_argument("--reset", action="store_true", help="Start training fresh from epoch 1")
     args = parser.parse_args()
 
     with open(args.config, "r", encoding="utf-8") as f:
         config = yaml.safe_load(f)
+
+    if args.epochs is not None:
+        config["train"]["epochs"] = args.epochs
 
     if args.data_dir:
         config["dataset"]["data_directory"] = args.data_dir

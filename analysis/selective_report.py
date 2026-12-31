@@ -10,7 +10,9 @@ from mus_net.analysis.selective_metrics import (
 from mus_net.utils.q1_metrics import compute_calibration_and_aurc
 
 METHOD_REGISTRY: List[Tuple[str, str, str]] = [
-    ("MUS-Net-5st", "/content/mus_net/configs/default.yaml", "/content/drive/MyDrive/mus_net_5stage_v1"),
+    ("Attn U-Net", "/content/mus_net/configs/attention_unet.yaml", "/content/drive/MyDrive/attention_unet_soft_v1"),
+    ("MC-Drop UNet", "/content/mus_net/configs/mc_dropout_unet.yaml", "/content/drive/MyDrive/mc_dropout_unet_soft_v1"),
+    ("Non-EDL Soft", "/content/mus_net/configs/amu_net_soft.yaml", "/content/drive/MyDrive/non_edl_soft_v1"),
     ("AMU-Net v5", "/content/mus_net/configs/amu_net.yaml", "/content/drive/MyDrive/amu_net_experiments_v5"),
     ("EDL B0", "/content/mus_net/configs/edl_mus_net.yaml", "/content/drive/MyDrive/edl_mus_net_experiments_v1"),
     ("EDL B2", "/content/mus_net/configs/edl_soft_label.yaml", "/content/drive/MyDrive/edl_b2_soft_v1"),
@@ -73,13 +75,10 @@ def print_selective_and_tests(
         af, ef = aurc_folds.get((name, u_key), []), eaurc_folds.get((name, u_key), [])
         am, as_ = (float(np.mean(af)), float(np.std(af, ddof=1))) if len(af) > 1 else (r["aurc"], 0.0)
         em, es_ = (float(np.mean(ef)), float(np.std(ef, ddof=1))) if len(ef) > 1 else (r["e_aurc"], 0.0)
-        print(
-            f"| {name:11s} | {u_key:9s} | {nf} | {r['aurc']:.5f} | {r['aurc_rand']:15.5f} | {r['sat_pct']:8.1f}% | "
-            f"{am:.5f}+/-{as_:.5f} | {em:.5f}+/-{es_:.5f} | {r['err_100']:8.2f} | {r['err_80']:7.2f} | {r['rel_red_80']:9.1f}% |"
-        )
+        print(f"| {name:11s} | {u_key:9s} | {nf} | {r['aurc']:.5f} | {r['aurc_rand']:15.5f} | {r['sat_pct']:8.1f}% | {am:.5f}+/-{as_:.5f} | {em:.5f}+/-{es_:.5f} | {r['err_100']:8.2f} | {r['err_80']:7.2f} | {r['rel_red_80']:9.1f}% |")
     for tgt in [t for t in ["AEDL M=50", "AEDL B2-Avg"] if t in dsc_by_method]:
         print(f"\n=== Paired 5-fold t-test (DSC, Per-Fold AURC & E-AURC, {tgt} vs. baselines) ===")
-        for other in ["AMU-Net v5", "EDL B0", "EDL B2"]:
+        for other in ["Attn U-Net", "MC-Drop UNet", "Non-EDL Soft", "AMU-Net v5", "EDL B0", "EDL B2"]:
             if other in dsc_by_method and len(dsc_by_method[other]) == len(dsc_by_method[tgt]):
                 d_s, t_s, p_s = compute_paired_ttest(dsc_by_method[tgt], dsc_by_method[other])
                 print(f"DSC         | {tgt:11s} vs {other:10s}: diff={d_s:+.2f}%, t={t_s:.3f}, p={p_s:.4f}")
@@ -93,7 +92,7 @@ def print_selective_and_tests(
     if curve_dump and Path(save_path).parent.exists():
         np.savez_compressed(save_path, **curve_dump)
         print("\n=== Risk-Coverage PGFPlots coords (Total Entropy, cov=10%..100%) ===")
-        for m_name in ["AMU-Net v5", "EDL B0", "EDL B2", "AEDL M=50", "AEDL B2-Avg"]:
+        for m_name in ["Attn U-Net", "MC-Drop UNet", "Non-EDL Soft", "AMU-Net v5", "EDL B0", "EDL B2", "AEDL M=50", "AEDL B2-Avg"]:
             if f"{m_name}_total_cov" in curve_dump:
                 pts = " ".join(f"({c*100:.0f},{r:.2f})" for c, r in zip(curve_dump[f"{m_name}_total_cov"][::2], curve_dump[f"{m_name}_total_risk"][::2]))
                 print(f"{m_name:11s}: {pts}")
