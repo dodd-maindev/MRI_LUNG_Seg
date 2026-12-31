@@ -56,22 +56,20 @@ def evaluate_fold_unbiased(
     clm_auroc = float("nan")
     if epi_l: arrays["epistemic"] = np.concatenate(epi_l)[roi]
     if is_edl and clm_l: arrays["conflict"] = np.concatenate(clm_l)[roi]; clm_auroc = safe_auroc(arrays["conflict"], disagree)
-    return {
-        "dsc": m0["global_dsc"] * 100.0, "iou": m0["global_iou"] * 100.0, "nsd": m0["nsd"] * 100.0,
-        "macro": m0["macro_dsc"] * 100.0, "hd95": hd95, "loo": loo, "brier": cal_soft["brier"],
-        "ece_ann0": cal0["ece"], "ece_soft": cal_soft["ece"], "clm": clm_auroc, "tot_dis": safe_auroc(arrays["total"], disagree),
-    }, arrays
+    return {"dsc": m0["global_dsc"] * 100.0, "iou": m0["global_iou"] * 100.0, "nsd": m0["nsd"] * 100.0, "macro": m0["macro_dsc"] * 100.0, "hd95": hd95, "loo": loo, "brier": cal_soft["brier"], "ece_ann0": cal0["ece"], "ece_soft": cal_soft["ece"], "clm": clm_auroc, "tot_dis": safe_auroc(arrays["total"], disagree)}, arrays
 
 
 def main() -> None:
     """Run unbiased Epoch-100 benchmark and selective prediction analysis across all registered models."""
     ap = argparse.ArgumentParser(description="Unbiased Epoch-100 benchmark & selective prediction.")
     for k, kw in [("--folds", {"type": int, "nargs": "+", "default": [0, 1, 2, 3, 4]}), ("--ckpt_kind", {"default": "latest"}),
-                  ("--cache_path", {"default": "/content/drive/MyDrive/lidc_full_v2/lidc_packed_cache_25d.npz"}),
-                  ("--multi_path", {"default": "/content/drive/MyDrive/lidc_full_v2/lidc_multi_annotator_cache.npz"}),
-                  ("--save_curves", {"default": "/content/drive/MyDrive/edl_b2_avg_v1/selective_prediction_curves.npz"})]:
+                  ("--cache_path", {"default": "/content/drive/MyDrive/AEDL_Research/lidc_full_v2/lidc_packed_cache_25d.npz"}),
+                  ("--multi_path", {"default": "/content/drive/MyDrive/AEDL_Research/lidc_full_v2/lidc_multi_annotator_cache.npz"}),
+                  ("--save_curves", {"default": "/content/drive/MyDrive/AEDL_Research/selective_prediction_curves.npz"})]:
         ap.add_argument(k, **kw)
     args = ap.parse_args(); dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    for attr in ("cache_path", "multi_path"):
+        if not Path(getattr(args, attr)).exists(): setattr(args, attr, getattr(args, attr).replace("/AEDL_Research", ""))
     base_cfg = yaml.safe_load(Path(METHOD_REGISTRY[5][1]).read_text(encoding="utf-8"))
     base_cfg["dataset"]["data_directory"] = str(Path(args.cache_path).parent)
     fold_indices = get_filtered_fold_val_indices(Path(args.cache_path), base_cfg)
@@ -86,6 +84,7 @@ def main() -> None:
         rows, pool = [], {k: [] for k in ["err", "total", "epistemic", "conflict", "p_roi", "y_roi", "p_full", "gt0_full", "ybar_full"]}
         for f in args.folds:
             ckpt = Path(d_dir) / "checkpoints" / f"{args.ckpt_kind}_model_fold_{f}.pth"
+            if not ckpt.exists(): ckpt = Path(d_dir.replace("/AEDL_Research", "")) / "checkpoints" / f"{args.ckpt_kind}_model_fold_{f}.pth"
             if ckpt.exists():
                 m_f, arr_f = evaluate_fold_unbiased(cfg, ckpt, f, ann_m, n_anns, fold_indices[f], dev)
                 rows.append(m_f)

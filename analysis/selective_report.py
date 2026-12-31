@@ -9,16 +9,17 @@ from mus_net.analysis.selective_metrics import (
 )
 from mus_net.utils.q1_metrics import compute_calibration_and_aurc
 
+_ROOT = "/content/drive/MyDrive/AEDL_Research"
 METHOD_REGISTRY: List[Tuple[str, str, str]] = [
-    ("Attn U-Net", "/content/mus_net/configs/attention_unet.yaml", "/content/drive/MyDrive/attention_unet_soft_v1"),
-    ("MC-Drop UNet", "/content/mus_net/configs/mc_dropout_unet.yaml", "/content/drive/MyDrive/mc_dropout_unet_soft_v1"),
-    ("Non-EDL Soft", "/content/mus_net/configs/amu_net_soft.yaml", "/content/drive/MyDrive/non_edl_soft_v1"),
-    ("AMU-Net v5", "/content/mus_net/configs/amu_net.yaml", "/content/drive/MyDrive/amu_net_experiments_v5"),
-    ("EDL B0", "/content/mus_net/configs/edl_mus_net.yaml", "/content/drive/MyDrive/edl_mus_net_experiments_v1"),
-    ("EDL B2", "/content/mus_net/configs/edl_soft_label.yaml", "/content/drive/MyDrive/edl_b2_soft_v1"),
-    ("AEDL M=50", "/content/mus_net/configs/edl_averaging_soft_m50.yaml", "/content/drive/MyDrive/edl_b2_avg_m50_v1"),
-    ("AEDL B2-Avg", "/content/mus_net/configs/edl_averaging_soft.yaml", "/content/drive/MyDrive/edl_b2_avg_v1"),
-    ("Hard-Otsu", "/content/mus_net/configs/edl_averaging_hard_otsu.yaml", "/content/drive/MyDrive/edl_b2_avg_hard_otsu_v1"),
+    ("Attn U-Net", "/content/mus_net/configs/attention_unet.yaml", f"{_ROOT}/attention_unet_soft_v1"),
+    ("MC-Drop UNet", "/content/mus_net/configs/mc_dropout_unet.yaml", f"{_ROOT}/mc_dropout_unet_soft_v1"),
+    ("Non-EDL Soft", "/content/mus_net/configs/amu_net_soft.yaml", f"{_ROOT}/non_edl_soft_v1"),
+    ("AMU-Net v5", "/content/mus_net/configs/amu_net.yaml", f"{_ROOT}/amu_net_experiments_v5"),
+    ("EDL B0", "/content/mus_net/configs/edl_mus_net.yaml", f"{_ROOT}/edl_mus_net_experiments_v1"),
+    ("EDL B2", "/content/mus_net/configs/edl_soft_label.yaml", f"{_ROOT}/edl_b2_soft_v1"),
+    ("AEDL M=50", "/content/mus_net/configs/edl_averaging_soft_m50.yaml", f"{_ROOT}/edl_b2_avg_m50_v1"),
+    ("AEDL B2-Avg", "/content/mus_net/configs/edl_averaging_soft.yaml", f"{_ROOT}/edl_b2_avg_v1"),
+    ("Hard-Otsu", "/content/mus_net/configs/edl_averaging_hard_otsu.yaml", f"{_ROOT}/edl_b2_avg_hard_otsu_v1"),
 ]
 
 

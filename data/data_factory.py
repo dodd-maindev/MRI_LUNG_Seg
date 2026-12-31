@@ -61,7 +61,8 @@ def prepare_fold_dataloaders(
     )
     samples = repository.load() if repository.has_data() else create_synthetic_lidc_samples(40, dataset_config["patch_size"])
     if dataset_config.get("multi_annotator_cache") and repository.has_data():
-        AnnotatorVoteAttacher(Path(dataset_config["multi_annotator_cache"])).attach(samples)
+        mc = Path(dataset_config["data_directory"]) / "lidc_multi_annotator_cache.npz"
+        AnnotatorVoteAttacher(mc if mc.exists() else Path(dataset_config["multi_annotator_cache"])).attach(samples)
     transformer = ComputedTomographyWindowTransformer(
         dataset_config["raw_min"], dataset_config["raw_max"],
         dataset_config["lung_window_level"], dataset_config["lung_window_width"],
