@@ -77,19 +77,19 @@ def print_selective_and_tests(
             f"| {name:11s} | {u_key:9s} | {nf} | {r['aurc']:.5f} | {r['aurc_rand']:15.5f} | {r['sat_pct']:8.1f}% | "
             f"{am:.5f}+/-{as_:.5f} | {em:.5f}+/-{es_:.5f} | {r['err_100']:8.2f} | {r['err_80']:7.2f} | {r['rel_red_80']:9.1f}% |"
         )
-    if "AEDL B2-Avg" in dsc_by_method:
-        print("\n=== Paired 5-fold t-test (DSC, Per-Fold AURC & E-AURC, AEDL vs. baselines) ===")
-        for other in ["AMU-Net v5", "EDL B0", "EDL B2", "MUS-Net-5st"]:
-            if other in dsc_by_method and len(dsc_by_method[other]) == len(dsc_by_method["AEDL B2-Avg"]):
-                d_s, t_s, p_s = compute_paired_ttest(dsc_by_method["AEDL B2-Avg"], dsc_by_method[other])
-                print(f"DSC         | AEDL vs {other:11s}: diff={d_s:+.2f}%, t={t_s:.3f}, p={p_s:.4f}")
+    for tgt in [t for t in ["AEDL M=50", "AEDL B2-Avg"] if t in dsc_by_method]:
+        print(f"\n=== Paired 5-fold t-test (DSC, Per-Fold AURC & E-AURC, {tgt} vs. baselines) ===")
+        for other in ["AMU-Net v5", "EDL B0", "EDL B2"]:
+            if other in dsc_by_method and len(dsc_by_method[other]) == len(dsc_by_method[tgt]):
+                d_s, t_s, p_s = compute_paired_ttest(dsc_by_method[tgt], dsc_by_method[other])
+                print(f"DSC         | {tgt:11s} vs {other:10s}: diff={d_s:+.2f}%, t={t_s:.3f}, p={p_s:.4f}")
             for u_key in ["total", "epistemic"]:
-                ka, kb = ("AEDL B2-Avg", u_key), (other, u_key)
+                ka, kb = (tgt, u_key), (other, u_key)
                 if ka in aurc_folds and kb in aurc_folds and len(aurc_folds[ka]) == len(aurc_folds[kb]):
                     da, ta, pa = compute_paired_ttest(aurc_folds[ka], aurc_folds[kb])
                     de, te, pe = compute_paired_ttest(eaurc_folds[ka], eaurc_folds[kb])
-                    print(f"AURC-{u_key[:4]}   | AEDL vs {other:11s}: diff={da:+.5f}, t={ta:.3f}, p={pa:.4f}")
-                    print(f"EAURC-{u_key[:4]}  | AEDL vs {other:11s}: diff={de:+.5f}, t={te:.3f}, p={pe:.4f}")
+                    print(f"AURC-{u_key[:4]}   | {tgt:11s} vs {other:10s}: diff={da:+.5f}, t={ta:.3f}, p={pa:.4f}")
+                    print(f"EAURC-{u_key[:4]}  | {tgt:11s} vs {other:10s}: diff={de:+.5f}, t={te:.3f}, p={pe:.4f}")
     if curve_dump and Path(save_path).parent.exists():
         np.savez_compressed(save_path, **curve_dump)
         print("\n=== Risk-Coverage PGFPlots coords (Total Entropy, cov=10%..100%) ===")
