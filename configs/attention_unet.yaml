@@ -35,6 +35,7 @@ loss:
   supervision: "soft_label"
   use_uncertainty_aux: false
   use_posterior_kl: false
+  kl_weight: 0.0
 
 train:
   optimizer: "adamw"
