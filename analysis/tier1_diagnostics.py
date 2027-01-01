@@ -41,6 +41,9 @@ def evaluate_model_all_rois(
                 rm = rois[rk][i]; pat_e[rk].append(err_full[i][rm]); pat_t[rk].append(tot[i][rm])
                 if epi is not None: pat_ep[rk].append(epi[i][rm])
     row = {}
+    if not pools["gt"]["e"]:
+        print(f"| {name:<17} | SKIP (no checkpoints found in {d_dir}) |")
+        return row
     for rk in ("gt", "pred", "full"):
         e_cat = np.concatenate(pools[rk]["e"])
         r_t = sel.evaluate(np.concatenate(pools[rk]["t"]), e_cat)

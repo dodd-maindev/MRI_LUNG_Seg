@@ -10,7 +10,7 @@ from mus_net.utils.uncertainty_decomposition import decompose_beta_uncertainty
 CORE_MODELS = [
     ("Attn U-Net",   "mus_net/configs/attention_unet.yaml",         "/content/drive/MyDrive/AEDL_Research/attention_unet_soft_v1"),
     ("MC-Drop UNet", "mus_net/configs/mc_dropout_unet.yaml",        "/content/drive/MyDrive/AEDL_Research/mc_dropout_unet_soft_v1"),
-    ("Non-EDL Soft", "mus_net/configs/amu_net_soft.yaml",           "/content/drive/MyDrive/AEDL_Research/amu_net_soft_v1"),
+    ("Non-EDL Soft", "mus_net/configs/amu_net_soft.yaml",           "/content/drive/MyDrive/AEDL_Research/non_edl_soft_v1"),
     ("EDL B2",       "mus_net/configs/edl_soft_label.yaml",         "/content/drive/MyDrive/AEDL_Research/edl_b2_soft_v1"),
     ("AEDL M=50",    "mus_net/configs/edl_averaging_soft_m50.yaml", "/content/drive/MyDrive/AEDL_Research/edl_b2_avg_m50_v1"),
 ]
