@@ -19,7 +19,7 @@ def evaluate_model_all_rois(
     ann_m: np.ndarray, n_anns: np.ndarray, pids: np.ndarray, dev: torch.device,
 ) -> Dict[str, Dict[str, float]]:
     """Evaluate a model on GT-ROI, Predicted-ROI, and Full-64x64; return patient AURC maps."""
-    sel, dscs, s_meds = SelectivePredictionEvaluator(), [], []
+    sel, dscs, s_meds = SelectivePredictionEvaluator(target_coverages=(1.0, 0.8, 0.1)), [], []
     pools = {k: {"e": [], "t": [], "p": []} for k in ("gt", "pred", "full")}
     pat_e, pat_t, pat_ep, pat_ids = {"gt": [], "pred": []}, {"gt": [], "pred": []}, {"gt": [], "pred": []}, []
     for f in folds:
@@ -42,9 +42,10 @@ def evaluate_model_all_rois(
                 if epi is not None: pat_ep[rk].append(epi[i][rm])
     row = {}
     for rk in ("gt", "pred", "full"):
-        r_t = sel.compute_aurc(np.concatenate(pools[rk]["e"]), np.concatenate(pools[rk]["t"]))
-        r_p = sel.compute_aurc(np.concatenate(pools[rk]["e"]), np.concatenate(pools[rk]["p"])) if pools[rk]["p"] else None
-        e10 = float(r_t["risks"][np.argmin(np.abs(r_t["coverages"] - 0.10))] * 100.0)
+        e_cat = np.concatenate(pools[rk]["e"])
+        r_t = sel.evaluate(np.concatenate(pools[rk]["t"]), e_cat)
+        r_p = sel.evaluate(np.concatenate(pools[rk]["p"]), e_cat) if pools[rk]["p"] else None
+        e10 = float(r_t["err_10"])
         ep_s = f"{r_p['aurc']:.5f}" if r_p else "   --- "
         print(f"| {name:<17} | {rk:<4} | {np.mean(dscs):5.2f} | {np.nanmean(s_meds):6.1f} | {r_t['aurc']:.5f} | {r_t['e_aurc']:.5f} | {ep_s} | {e10:5.2f}% |")
     row["gt_tot"] = compute_patient_aurc_map(pat_ids, pat_e["gt"], pat_t["gt"])

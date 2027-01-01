@@ -36,7 +36,7 @@ def compute_patient_aurc_map(
     for pid in grouped_e:
         e_cat = np.concatenate(grouped_e[pid])
         s_cat = np.concatenate(grouped_s[pid])
-        out[pid] = float(sel.compute_aurc(e_cat, s_cat)["aurc"])
+        out[pid] = float(sel.evaluate(s_cat, e_cat)["aurc"])
     return out
 
 
