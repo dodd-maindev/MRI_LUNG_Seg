@@ -1,7 +1,7 @@
 """Entry point for training MUS-Net with real-time Drive saving and resume."""
 
 from pathlib import Path
-import argparse, sys, numpy as np, torch, yaml
+import argparse, random, sys, numpy as np, torch, yaml
 
 _parent = str(Path(__file__).resolve().parent.parent)
 if _parent not in sys.path: sys.path.insert(0, _parent)
@@ -36,19 +36,19 @@ def build_network_from_config(config: dict) -> torch.nn.Module:
     )
 
 
-def execute_fold_training(config: dict, fold: int, reset: bool = False) -> float:
+def execute_fold_training(config: dict, fold: int, reset: bool = False, train_seed: int | None = None) -> float:
     """Run training lifecycle with automatic resume and immediate Drive syncing."""
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
+    if train_seed is not None:
+        s = int(train_seed) + int(fold)
+        random.seed(s); np.random.seed(s); torch.manual_seed(s); torch.cuda.manual_seed_all(s)
     train_loader, val_loader = prepare_fold_dataloaders(config, fold)
     model = build_network_from_config(config)
     trainer = MusNetTrainer(model, config, fold)
-
     start_epoch = 1 if reset else trainer.resume_if_available()
     num_epochs = config["train"]["epochs"]
-    if start_epoch > num_epochs:
-        return trainer.best_dsc
-
+    if start_epoch > num_epochs: return trainer.best_dsc
     for epoch in range(start_epoch, num_epochs + 1):
         tr_loss = trainer.train_epoch(train_loader, epoch)
         v = trainer.validate(val_loader)
@@ -71,27 +71,20 @@ def main() -> None:
     parser.add_argument("--data_dir", type=str, default=None, help="Path to preprocessed .npz data")
     parser.add_argument("--drive_dir", type=str, default=None, help="Root path in Google Drive")
     parser.add_argument("--epochs", type=int, default=None, help="Optional epoch override (e.g. smoke test)")
+    parser.add_argument("--train_seed", type=int, default=None, help="Training init/shuffle seed (keeps split fixed)")
     parser.add_argument("--reset", action="store_true", help="Start training fresh from epoch 1")
     args = parser.parse_args()
 
-    with open(args.config, "r", encoding="utf-8") as f:
-        config = yaml.safe_load(f)
-
-    if args.epochs is not None:
-        config["train"]["epochs"] = args.epochs
-
-    if args.data_dir:
-        config["dataset"]["data_directory"] = args.data_dir
+    with open(args.config, "r", encoding="utf-8") as f: config = yaml.safe_load(f)
+    if args.epochs is not None: config["train"]["epochs"] = args.epochs
+    if args.data_dir: config["dataset"]["data_directory"] = args.data_dir
     if args.drive_dir:
         d_path = Path(args.drive_dir)
         config["train"]["checkpoint_directory"] = str(d_path / "checkpoints")
         config["train"]["log_directory"] = str(d_path / "logs")
         config["evaluation"]["visualization_directory"] = str(d_path / "visualizations")
-
-    num_folds = config["dataset"]["num_folds"]
-    target_folds = [args.fold] if args.fold is not None else list(range(num_folds))
-
-    scores = [execute_fold_training(config, f, args.reset) for f in target_folds]
+    target_folds = [args.fold] if args.fold is not None else list(range(config["dataset"]["num_folds"]))
+    scores = [execute_fold_training(config, f, args.reset, args.train_seed) for f in target_folds]
     print(f"\nFinal: Mean DSC = {np.mean(scores):.4f} +/- {np.std(scores):.4f}")
 
 
