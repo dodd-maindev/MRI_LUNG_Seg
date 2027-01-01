@@ -7,6 +7,7 @@ _parent = str(Path(__file__).resolve().parent.parent)
 if _parent not in sys.path: sys.path.insert(0, _parent)
 from mus_net.data.data_factory import prepare_fold_dataloaders
 from mus_net.models.external_baselines import AttentionUNetBaseline, MCDropoutUNet
+from mus_net.models.multi_window_unet import MultiWindowEvidentialUNet
 from mus_net.models.mus_net import MultiWindowSegmentationNetwork
 from mus_net.trainer import MusNetTrainer
 
@@ -20,6 +21,12 @@ def build_network_from_config(config: dict) -> torch.nn.Module:
         return MCDropoutUNet(in_channels=in_ch, base_channels=m["base_channels"], dropout_rate=m.get("dropout_rate", 0.25))
     if arch == "attention_unet":
         return AttentionUNetBaseline(in_channels=in_ch, base_channels=m["base_channels"])
+    if arch == "mw_unet":
+        return MultiWindowEvidentialUNet(
+            in_channels=in_ch, base_channels=m["base_channels"],
+            fusion_mode=ab.get("evidential_fusion_mode", "dempster"),
+            max_evidence=float(ab.get("max_evidence", 50.0)),
+        )
     return MultiWindowSegmentationNetwork(
         base_channels=m["base_channels"], latent_dimension=m["latent_dimension"], beta=m["beta"],
         attention_downsample_ratio=m["attention_downsample_ratio"],

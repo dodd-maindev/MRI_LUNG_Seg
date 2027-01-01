@@ -1,0 +1,67 @@
+# Backbone-2 Generalization: 3-Branch Standard U-Net with Dempster Fusion (M=50, Soft-Label)
+dataset:
+  patch_size: 64
+  num_folds: 5
+  seed: 42
+  raw_min: -1000.0
+  raw_max: 400.0
+  lung_window_level: -600.0
+  lung_window_width: 1500.0
+  mediastinal_window_level: 40.0
+  mediastinal_window_width: 400.0
+  data_directory: "/content/drive/MyDrive/AEDL_Research/lidc_full_v2"
+  multi_annotator_cache: "/content/drive/MyDrive/AEDL_Research/lidc_full_v2/lidc_multi_annotator_cache.npz"
+  min_annotators: 2
+  min_diameter_mm: 3.0
+  max_diameter_mm: 30.0
+  min_mask_area: 100
+  use_25d: true
+  use_dual_fov: true
+
+model:
+  architecture: "mw_unet"
+  base_channels: 24
+  latent_dimension: 6
+  beta: 1.0
+  attention_downsample_ratio: 1
+
+loss:
+  alpha_1: 1.0
+  alpha_2: 0.25
+  use_dice_loss: true
+  dice_weight: 1.0
+  bce_weight: 1.0
+  boundary_weight: 0.30
+  tversky_weight: 0.15
+  iou_weight: 0.35
+  use_evidential: true
+  edl_kl_weight: 0.05
+  supervision: "soft_label"
+  use_uncertainty_aux: false
+  use_posterior_kl: false
+  kl_weight: 0.0
+
+train:
+  optimizer: "adamw"
+  batch_size: 16
+  learning_rate: 0.0002
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  grad_clip: 1.0
+  ema_decay: 0.995
+  epochs: 100
+  enable_amp: false
+  checkpoint_directory: "checkpoints_mw_unet_demp"
+  log_directory: "logs_mw_unet_demp"
+
+evaluation:
+  normalized_surface_distance_tau: 4.0
+  use_tta: false
+  use_lcc_postprocess: false
+  export_visualizations: false
+  visualization_directory: "vis_mw_unet_demp"
+
+ablation:
+  use_evidential: true
+  evidential_fusion_mode: "dempster"
+  max_evidence: 50.0
