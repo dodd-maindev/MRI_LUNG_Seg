@@ -56,3 +56,29 @@ def infer_fold(
             tot_l.append(-(p_c * np.log(p_c) + (1.0 - p_c) * np.log(1.0 - p_c)))
     med_s = float(np.median(np.concatenate(s_l))) if s_l else float("nan")
     return np.concatenate(probs), np.concatenate(tot_l), (np.concatenate(epi_l) if epi_l else None), med_s
+
+
+@torch.no_grad()
+def check_fold1_strength(
+    name: str, cfg: dict, ckpt: Path, ann_m: np.ndarray, n_anns: np.ndarray, idx: list, dev: torch.device,
+) -> None:
+    """Print median S_branch, S_final, and ratio on Lesion, GT-ROI, and Full Patch for Fold 1."""
+    if not ckpt.exists(): return
+    from mus_net.analysis.multi_eval_metrics import compute_union_roi_mask
+    model = build_network_from_config(cfg).to(dev)
+    model.load_state_dict(torch.load(ckpt, map_location=dev)["model_state_dict"], strict=False)
+    model.eval()
+    _, val_loader = prepare_fold_dataloaders(cfg, 1)
+    s_b_list, s_f_list = [], []
+    for batch in val_loader:
+        out = model({k: batch[k].to(dev) for k in ["raw", "lung", "medias"]})
+        fa, fb = out["final_evidence"][0][:, 0], out["final_evidence"][1][:, 0]
+        s_f_list.append((fa + fb).cpu().numpy())
+        br = out.get("branch_evidences") or {}
+        if br: s_b_list.append(sum((v[0][:, 0] + v[1][:, 0]).cpu().numpy() for v in br.values()) / len(br))
+    s_f, s_b = np.concatenate(s_f_list), (np.concatenate(s_b_list) if s_b_list else None)
+    lesion, gt_roi = ann_m[idx, 0] > 0, compute_union_roi_mask(ann_m[idx], n_anns[idx], 3)
+    for rname, rmask in [("Lesion", lesion), ("GT-ROI", gt_roi), ("Full64", np.ones_like(lesion, dtype=bool))]:
+        mf = float(np.median(s_f[rmask]))
+        mb = float(np.median(s_b[rmask])) if s_b is not None else float("nan")
+        print(f"| {name:<14} | {ckpt.stem:<18} | {rname:<6} | S_b={mb:6.1f} | S_f={mf:8.1f} | Ratio={mf/max(mb,1e-6):6.1f}x |")
