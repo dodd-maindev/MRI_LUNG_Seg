@@ -9,10 +9,11 @@ from scipy.ndimage import binary_dilation
 _parent = str(Path(__file__).resolve().parents[2])
 if _parent not in sys.path: sys.path.insert(0, _parent)
 from mus_net.analysis.annotation_utils import center_crop_64, get_filtered_fold_val_indices
-from mus_net.analysis.multi_eval_metrics import compute_union_roi_mask
+from mus_net.analysis.multi_eval_metrics import compute_soft_calibration, compute_union_roi_mask
 from mus_net.analysis.selective_metrics import SelectivePredictionEvaluator, compute_paired_ttest
 from mus_net.analysis.tier1_bootstrap import compute_patient_aurc_map, run_patient_bootstrap_and_holm
 from mus_net.analysis.tier1_runner import check_fold1_strength, infer_fold
+from mus_net.utils.q1_metrics import compute_calibration_and_aurc
 
 ROOT = "/content/drive/MyDrive/AEDL_Research"
 B2_MODELS = [
@@ -57,8 +58,9 @@ def main() -> None:
     pat_maps: Dict[str, Dict[str, Dict[str, float]]] = {k: {} for k in ("gt_tot", "gt_epi", "sp_tot", "sp_epi")}
     fold_stats: Dict[str, Dict[str, List[float]]] = {n: {"dsc": [], "gt_tot": [], "gt_epi": [], "sp_tot": [], "sp_epi": []} for n, _, _ in B2_MODELS}
     print(f"\n=== Backbone-2 5-Fold Benchmark (n={len(avail_folds)} folds, Epoch 100) ===")
-    print("| Method       | ROI        | DSC+/-s     | TotAURC | TotEAUR | EpiAURC | Err@10 | Epi<1e-3 |")
+    print("| Method       | ROI        | DSC+/-s     | ECE(a0/yb)  | TotAURC | TotEAUR | EpiAURC | Err@10 | Epi<1e-3 |")
     for name, _, _ in B2_MODELS:
+        ece0_l, eces_l = [], []
         for rlabel, rkey in [("GT-ROI", "gt"), ("SharedPred", "sp")]:
             pe, pt, pp, p_e, p_t, p_p, p_ids = [], [], [], [], [], [], []
             for f in avail_folds:
@@ -68,6 +70,8 @@ def main() -> None:
                 if rkey == "gt":
                     inter = ((p >= 0.5) & (gt0 >= 0.5)).sum()
                     fold_stats[name]["dsc"].append(200.0 * inter / ((p >= 0.5).sum() + (gt0 >= 0.5).sum() + 1e-8))
+                    ece0_l.append(compute_calibration_and_aurc(p[:, None], gt0[:, None])["ece"])
+                    eces_l.append(compute_soft_calibration(p, y_bar)["ece"])
                 roi = compute_union_roi_mask(ann_m[idx], n_anns[idx], 3) if rkey == "gt" else shared_pred[f]
                 err = ((p >= 0.5) != (y_bar >= 0.5)).astype(np.uint8)
                 pe.append(err[roi]); pt.append(tot[roi]); pp.append(epi[roi])
@@ -79,7 +83,8 @@ def main() -> None:
             rt, rp = sel.evaluate(tc, ec), sel.evaluate(pc, ec)
             col_pct = float(np.mean(pc < 1e-3) * 100.0)
             dsc_s = f"{np.mean(fold_stats[name]['dsc']):5.2f}+/-{np.std(fold_stats[name]['dsc'], ddof=1) if len(avail_folds)>1 else 0:.2f}"
-            print(f"| {name:<12} | {rlabel:<10} | {dsc_s} | {rt['aurc']:.5f} | {rt['e_aurc']:.5f} | {rp['aurc']:.5f} | {rt['err_10']:5.2f}% | {col_pct:6.1f}% |")
+            ece_s = f"{np.mean(ece0_l):.4f}/{np.mean(eces_l):.4f}"
+            print(f"| {name:<12} | {rlabel:<10} | {dsc_s} | {ece_s} | {rt['aurc']:.5f} | {rt['e_aurc']:.5f} | {rp['aurc']:.5f} | {rt['err_10']:5.2f}% | {col_pct:6.1f}% |")
             pat_maps[f"{rkey}_tot"][name] = compute_patient_aurc_map(p_ids, p_e, p_t)
             pat_maps[f"{rkey}_epi"][name] = compute_patient_aurc_map(p_ids, p_e, p_p)
 
