@@ -60,11 +60,9 @@ def average_opinions(opinions: List[Opinion]) -> Opinion:
     """Combine dependent opinions via Jøsang's Averaging Belief Fusion."""
     return _aggregate_evidence(opinions, "averaging")
 
-
 def cautious_opinions(opinions: List[Opinion]) -> Opinion:
     """Combine dependent binary opinions via Denœux's idempotent cautious rule (max evidence)."""
     return _aggregate_evidence(opinions, "cautious")
-
 
 def cumulative_opinions(opinions: List[Opinion]) -> Opinion:
     """Combine independent binary opinions via Jøsang's Cumulative Belief Fusion (sum evidence)."""
