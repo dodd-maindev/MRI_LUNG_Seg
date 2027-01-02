@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Dict, List
 import numpy as np, scipy.ndimage as ndi, torch, yaml
 from torch.utils.data import DataLoader
-
 _parent = str(Path(__file__).resolve().parents[2])
 if _parent not in sys.path: sys.path.insert(0, _parent)
 from mus_net.analysis.annotation_utils import center_crop_64, get_filtered_fold_val_indices
@@ -13,16 +12,13 @@ from mus_net.analysis.lndb_loader import LndbZeroShotDataset, infer_single_ckpt
 from mus_net.analysis.multi_eval_metrics import compute_union_roi_mask
 from mus_net.analysis.selective_metrics import SelectivePredictionEvaluator
 from mus_net.analysis.tier1_runner import check_fold1_strength, infer_fold
-
 ROOT = "/content/drive/MyDrive/AEDL_Research"
 SEEDS = [("s42", f"{ROOT}/mw_unet_dempster_v1", f"{ROOT}/mw_unet_averaging_v1"),
          ("s123", f"{ROOT}/seed_123/mw_unet_dempster", f"{ROOT}/seed_123/mw_unet_averaging"),
          ("s2027", f"{ROOT}/seed_2027/mw_unet_dempster", f"{ROOT}/seed_2027/mw_unet_averaging")]
 CFGS = {"Demp": "mus_net/configs/mw_unet_dempster.yaml", "Avg": "mus_net/configs/mw_unet_averaging.yaml"}
 
-
-def eval_lidc_seed(demp_dir: str, avg_dir: str, cp: Path, ann_m: np.ndarray,
-                   n_anns: np.ndarray, fold_idx: List[List[int]], dev: torch.device) -> Dict[str, Dict[str, float]]:
+def eval_lidc_seed(demp_dir: str, avg_dir: str, cp: Path, ann_m: np.ndarray, n_anns: np.ndarray, fold_idx: List[List[int]], dev: torch.device) -> Dict[str, Dict[str, float]]:
     """Evaluate one 5-fold seed of (MW-UNet Demp, MW-UNet Avg) on LIDC-IDRI at Epoch 100."""
     sel, dirs, cache = SelectivePredictionEvaluator((1.0, 0.8, 0.1)), {"Demp": demp_dir, "Avg": avg_dir}, {"Demp": {}, "Avg": {}}
     for k in ("Demp", "Avg"):
@@ -49,9 +45,7 @@ def eval_lidc_seed(demp_dir: str, avg_dir: str, cp: Path, ann_m: np.ndarray,
                   "sp_epi": re_s["aurc"], "err10": rg["err_10"], "col": float(np.mean(np.concatenate(pp_g) < 1e-3) * 100.0)}
     return out
 
-
-def eval_lndb_seed(demp_dir: str, avg_dir: str, loader: DataLoader, y_cons: np.ndarray,
-                   gt_roi: np.ndarray, keep: np.ndarray, dev: torch.device) -> Dict[str, Dict[str, float]]:
+def eval_lndb_seed(demp_dir: str, avg_dir: str, loader: DataLoader, y_cons: np.ndarray, gt_roi: np.ndarray, keep: np.ndarray, dev: torch.device) -> Dict[str, Dict[str, float]]:
     """Evaluate one 5-fold seed of (MW-UNet Demp, MW-UNet Avg) zero-shot on LNDb <=30mm."""
     sel, dirs, preds = SelectivePredictionEvaluator((1.0, 0.8, 0.1)), {"Demp": demp_dir, "Avg": avg_dir}, {"Demp": [], "Avg": []}
     for k in ("Demp", "Avg"):
@@ -74,7 +68,6 @@ def eval_lndb_seed(demp_dir: str, avg_dir: str, loader: DataLoader, y_cons: np.n
             gte.append(sel.evaluate(epi[gt_roi], err[gt_roi])["aurc"]); spe.append(sel.evaluate(epi[sp_roi], err[sp_roi])["aurc"])
         out[k] = {m: float(np.mean(v)) for m, v in [("dsc", dscs), ("gt_tot", gtt), ("gt_epi", gte), ("sp_tot", spt), ("sp_epi", spe), ("err10", e10)]}
     return out
-
 
 def main() -> None:
     """Run 3-seed x 5-fold benchmark for Backbone-2 on LIDC-IDRI and LNDb <=30mm."""
@@ -100,6 +93,5 @@ def main() -> None:
         for k in ("Demp", "Avg"):
             ms = {m: f"{np.mean([r[m] for r in store[k]]):.5f}+/-{np.std([r[m] for r in store[k]], ddof=1):.5f}" for m in ("gt_tot", "gt_epi", "sp_tot", "sp_epi")}
             print(f"  {dom:<11} MW-{k:<4} | DSC={np.mean([r['dsc'] for r in store[k]]):.2f}+/-{np.std([r['dsc'] for r in store[k]], ddof=1):.2f} | GT-Tot={ms['gt_tot']} | GT-Epi={ms['gt_epi']} | SP-Tot={ms['sp_tot']} | SP-Epi={ms['sp_epi']} | Err10={np.mean([r['err10'] for r in store[k]]):.2f}+/-{np.std([r['err10'] for r in store[k]], ddof=1):.2f}%")
-
 
 if __name__ == "__main__": main()
