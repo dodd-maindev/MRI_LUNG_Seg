@@ -1,4 +1,4 @@
-"""Evidential Subjective Logic & Dempster-Shafer Multi-Window Fusion (EDL-MWF)."""
+"""Evidential Subjective Logic & Multi-Window Belief Fusion (Dempster, Averaging, Cautious)."""
 
 from typing import Dict, List, Optional, Tuple
 import torch
@@ -23,8 +23,7 @@ class EvidentialProjectionHead(nn.Module):
         e_pos, e_neg = evidence[:, 0:1], evidence[:, 1:2]
         alpha, beta = e_pos + 1.0, e_neg + 1.0
         strength = alpha + beta
-        opinion = (e_pos / strength, e_neg / strength, 2.0 / strength)
-        return alpha, beta, opinion
+        return alpha, beta, (e_pos / strength, e_neg / strength, 2.0 / strength)
 
 
 def combine_two_opinions(op1: Opinion, op2: Opinion) -> Tuple[Opinion, torch.Tensor]:
@@ -43,10 +42,7 @@ def opinion_to_beta_and_prob(opinion: Opinion) -> Tuple[torch.Tensor, torch.Tens
     """Recover Beta parameters (alpha, beta) and expected probability p = b+ + 0.5*u."""
     b_p, b_n, u = opinion
     strength = 2.0 / torch.clamp(u, min=1e-5)
-    alpha = b_p * strength + 1.0
-    beta = b_n * strength + 1.0
-    prob = torch.clamp(b_p + 0.5 * u, 1e-6, 1.0 - 1e-6)
-    return alpha, beta, prob
+    return b_p * strength + 1.0, b_n * strength + 1.0, torch.clamp(b_p + 0.5 * u, 1e-6, 1.0 - 1e-6)
 
 
 def average_opinions(opinions: List[Opinion]) -> Opinion:
@@ -57,40 +53,45 @@ def average_opinions(opinions: List[Opinion]) -> Opinion:
     return e_pos / strength, e_neg / strength, 2.0 / strength
 
 
+def cautious_opinions(opinions: List[Opinion]) -> Opinion:
+    """Combine dependent binary opinions via Denœux's idempotent cautious rule (max evidence)."""
+    e_pos = torch.stack([b_p * (2.0 / torch.clamp(u, min=1e-5)) for b_p, _, u in opinions], dim=0).amax(dim=0)
+    e_neg = torch.stack([b_n * (2.0 / torch.clamp(u, min=1e-5)) for _, b_n, u in opinions], dim=0).amax(dim=0)
+    strength = e_pos + e_neg + 2.0
+    return e_pos / strength, e_neg / strength, 2.0 / strength
+
+
 class DempsterShaferWindowFusion(nn.Module):
-    """Parameter-free evidential multi-window fusion supporting Dempster and Averaging rules."""
+    """Parameter-free evidential multi-window fusion (dempster, averaging, cautious)."""
 
     def __init__(self, active_branches: List[str], fusion_mode: str = "dempster") -> None:
-        """Store active branch ordering and belief fusion mode ('dempster' or 'averaging')."""
+        """Store active branch ordering and belief fusion mode."""
         super().__init__()
         self.active_branches, self.fusion_mode = active_branches, fusion_mode
 
     def fuse_final(self, head_opinion: Opinion, multi_window_opinion: Opinion) -> Opinion:
         """Fuse head and multi-window opinions using the configured belief fusion rule."""
-        if self.fusion_mode == "averaging":
-            return average_opinions([head_opinion, multi_window_opinion])
+        if self.fusion_mode == "averaging": return average_opinions([head_opinion, multi_window_opinion])
+        if self.fusion_mode == "cautious": return cautious_opinions([head_opinion, multi_window_opinion])
         return combine_two_opinions(head_opinion, multi_window_opinion)[0]
 
     def forward(
         self, y_features: List[torch.Tensor], f_features: List[torch.Tensor], opinions: Dict[str, Opinion],
     ) -> Tuple[torch.Tensor, Opinion, Dict[str, torch.Tensor], Optional[torch.Tensor]]:
         """Fuse branch opinions and modulate features by normalized epistemic confidence."""
+        ops = [opinions[b] for b in self.active_branches]
         if self.fusion_mode == "averaging":
-            fused_op = average_opinions([opinions[b] for b in self.active_branches])
+            fused_op = average_opinions(ops)
+        elif self.fusion_mode == "cautious":
+            fused_op = cautious_opinions(ops)
         else:
-            fused_op = opinions[self.active_branches[0]]
-            for b in self.active_branches[1:]:
-                fused_op, _ = combine_two_opinions(fused_op, opinions[b])
+            fused_op = ops[0]
+            for op in ops[1:]: fused_op, _ = combine_two_opinions(fused_op, op)
 
-        conflict_lm = None
-        if "lung" in opinions and "medias" in opinions:
-            _, conflict_lm = combine_two_opinions(opinions["lung"], opinions["medias"])
-
+        conflict_lm = combine_two_opinions(opinions["lung"], opinions["medias"])[1] if ("lung" in opinions and "medias" in opinions) else None
         confidences = [torch.clamp(1.0 - opinions[b][2], min=0.0) + 1e-4 for b in self.active_branches]
         conf_sum = sum(confidences)
         weights = [c / conf_sum for c in confidences]
-
         gated_y = [y * (1.0 + w) for y, w in zip(y_features, weights)]
         gated_f = [f * (1.0 + w) for f, w in zip(f_features, weights)]
-        weight_dict = {b: w for b, w in zip(self.active_branches, weights)}
-        return torch.cat(gated_y + gated_f, dim=1), fused_op, weight_dict, conflict_lm
+        return torch.cat(gated_y + gated_f, dim=1), fused_op, {b: w for b, w in zip(self.active_branches, weights)}, conflict_lm

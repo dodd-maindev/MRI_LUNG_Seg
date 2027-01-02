@@ -74,7 +74,7 @@ def check_fold1_strength(
         out = model({k: batch[k].to(dev) for k in ["raw", "lung", "medias"]})
         fa, fb = out["final_evidence"][0][:, 0], out["final_evidence"][1][:, 0]
         s_f_list.append((fa + fb).cpu().numpy())
-        br = out.get("branch_evidences") or {}
+        br = out.get("branch_evidences") or out.get("branch_evidence") or {}
         if br: s_b_list.append(sum((v[0][:, 0] + v[1][:, 0]).cpu().numpy() for v in br.values()) / len(br))
     s_f, s_b = np.concatenate(s_f_list), (np.concatenate(s_b_list) if s_b_list else None)
     lesion, gt_roi = ann_m[idx, 0] > 0, compute_union_roi_mask(ann_m[idx], n_anns[idx], 3)
